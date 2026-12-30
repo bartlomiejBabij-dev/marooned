@@ -12,7 +12,6 @@ from __future__ import annotations
 import html
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -39,7 +38,7 @@ class Home:
     def write(self, name: str, text: str = "x\n", when: int = 0) -> None:
         path = os.path.join(self.path, *name.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as file:
+        with open(path, "w", encoding="utf-8", newline="") as file:
             file.write(text)
         if when:
             os.utime(path, (when, when))
@@ -47,11 +46,11 @@ class Home:
     def git(self, folder: str, *args: str, when: int = NOW, stdin: str = "") -> str:
         stamp = f"@{when} +0000"
         env = {**self.env, "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp}
-        done = subprocess.run(
+        done = subprocess.run(  # with bytes, because on Windows a text would get \r\n for every \n
             ["git", "-C", os.path.join(self.path, folder), *args],
-            env=env, input=stdin, encoding="utf-8", stdout=subprocess.PIPE, check=True,
+            env=env, input=stdin.encode(), stdout=subprocess.PIPE, check=True,
         )  # fmt: skip
-        return done.stdout.strip()
+        return done.stdout.decode().strip()
 
     def commits(self, folder: str, count: int, when: int, branch: str = "main") -> None:
         """*count* commits, the last of them at *when*. Fast, because it is one git call."""
@@ -215,9 +214,8 @@ def main() -> int:
     args = sys.argv[1:]
     picture = args.pop(1) if args[:1] == ["--svg"] and len(args) > 1 else ""
     args = [arg for arg in args if arg != "--svg"]
-    base = os.path.realpath(tempfile.mkdtemp(prefix="marooned-demo-"))
-    try:
-        home = Home(base)
+    with tempfile.TemporaryDirectory(prefix="marooned-demo-") as base:
+        home = Home(os.path.realpath(base))
         furnish(home)
         env = {**home.env, "PYTHONPATH": os.path.join(TOP, "src")}
         if picture:
@@ -227,13 +225,11 @@ def main() -> int:
             encoding="utf-8", stdout=subprocess.PIPE if picture else None,
         )  # fmt: skip
         if picture:
-            with open(picture, "w", encoding="utf-8") as file:
+            with open(picture, "w", encoding="utf-8", newline="") as file:
                 file.write(to_svg(" ".join(["marooned", *args]), done.stdout))
             print(f"wrote {picture}")
             return 0
         return done.returncode
-    finally:
-        shutil.rmtree(base, ignore_errors=True)
 
 
 if __name__ == "__main__":

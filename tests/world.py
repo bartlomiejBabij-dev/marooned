@@ -49,10 +49,8 @@ class Folder:
     def __init__(self, path: str):
         self.path = path
 
-    def git(self, *args: str, stdin: Optional[str] = None) -> str:
-        done = subprocess.run(
-            ["git", *args], cwd=self.path, input=stdin, capture_output=True, encoding="utf-8"
-        )
+    def git(self, *args: str) -> str:
+        done = subprocess.run(["git", *args], cwd=self.path, capture_output=True, encoding="utf-8")
         if done.returncode:
             raise AssertionError(f"git {' '.join(args)}: {done.stderr}")
         return done.stdout.rstrip("\n")

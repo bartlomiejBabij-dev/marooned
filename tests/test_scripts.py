@@ -28,8 +28,11 @@ class ScriptsTest(WorldTest):
 
     def test_demo(self):
         picture = os.path.join(self.base, "demo.svg")
+        temp = os.environ["TMPDIR"] = os.path.join(self.base, "temp")
+        os.mkdir(temp)
         done = self.run_python(os.path.join(SCRIPTS, "demo.py"), "--svg", picture)
         self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(os.listdir(temp), [], "it has to clean up after itself")
         with open(picture, encoding="utf-8") as file:
             drawn = file.read()
         for text in ("If this machine died right now", "agent/queue +7", "8 branches that already"):
