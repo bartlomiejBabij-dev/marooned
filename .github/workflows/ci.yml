@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}-latest
+    # Windows support is new. Trouble there shows up in the log, but does not stop anybody.
+    continue-on-error: ${{ matrix.os == 'windows' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu, macos, windows]
+        python: ["3.9", "3.15"]
+        include:
+          - { os: ubuntu, python: "3.10" }
+          - { os: ubuntu, python: "3.11" }
+          - { os: ubuntu, python: "3.12" }
+          - { os: ubuntu, python: "3.13" }
+          - { os: ubuntu, python: "3.14" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: git --version
+      - run: python -W error::DeprecationWarning -m unittest
+
+  # git 3 will make new repositories in another format.
+  git-3:
+    name: Defaults of git 3
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: git --version
+      - run: python3 -m unittest
+        env: # only here, because checkout would use these too
+          GIT_DEFAULT_HASH: sha256
+          GIT_DEFAULT_REF_FORMAT: reftable
+
+  lint:
+    name: Style and types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install uv
+      - run: make lint

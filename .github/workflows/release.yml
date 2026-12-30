@@ -1,0 +1,51 @@
+name: Release
+
+# Runs when a release is published. It makes sure that marooned.pyz is in there and was built from
+# the source next to it, and sends the package to PyPI if that is set up (see CONTRIBUTING.md).
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  file:
+    name: Check marooned.pyz
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest
+      - name: The version has to match the tag
+        run: |
+          python3 scripts/build_pyz.py dist/marooned.pyz
+          test "$(python3 dist/marooned.pyz --version)" = "marooned ${TAG#v}"
+      - name: Compare the file with the one in the release, or add it
+        run: |
+          if gh release download "$TAG" --pattern marooned.pyz --dir published; then
+            cmp dist/marooned.pyz published/marooned.pyz
+          else
+            gh release upload "$TAG" dist/marooned.pyz
+          fi
+
+  pypi:
+    name: Publish to PyPI
+    if: vars.PUBLISH_TO_PYPI == 'true'
+    needs: file
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PICTURES: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+      # PyPI shows the README too, but does not have the picture.
+      - run: sed -i "s#src=\"docs/demo.svg\"#src=\"$PICTURES/docs/demo.svg\"#" README.md
+      - run: pipx run build
+      - uses: pypa/gh-action-pypi-publish@release/v1

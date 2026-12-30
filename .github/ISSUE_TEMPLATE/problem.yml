@@ -1,0 +1,19 @@
+name: Something is broken
+description: An error, a crash, or a rescue that failed
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+      description: The command and everything it printed. Change the names that you do not want to share.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Your operating system, and what marooned --version, git --version and python3 --version print
+    validations:
+      required: true
